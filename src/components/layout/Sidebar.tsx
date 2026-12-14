@@ -16,6 +16,7 @@ import {
   User,
   QrCode,
   ShieldCheck,
+  Mail,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -51,6 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileDrawer = false, onClos
   const navItems = [
     { name: 'Domain Management', path: '/', icon: Globe },
     { name: 'Create New Domain', path: '/create-domain', icon: PlusCircle },
+    { name: 'Company Email', path: '/company-emails', icon: Mail },
     { name: 'Social Media', path: '/social-media', icon: Share2 },
     { name: 'Products & Reminders', path: '/products-reminders', icon: CalendarClock },
     { name: 'QR Generator', path: '/qr-generator', icon: QrCode },

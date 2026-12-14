@@ -14,7 +14,7 @@ import { DUDEX_LOGO_BASE64 } from '../constants/logoBase64';
 
 export interface PDFExportOptions {
   includeSensitive: boolean;
-  exportType: 'complete' | 'all_domains' | 'single_domain' | 'social' | 'products';
+  exportType: 'complete' | 'all_domains' | 'single_domain' | 'emails' | 'social' | 'products';
   selectedDomainId?: string;
   referenceDate?: string;
 }
@@ -110,6 +110,8 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
       ? 'Domain & Infrastructure Records'
       : options.exportType === 'single_domain'
       ? `Domain Records — ${data.domains.find(d => d.id === options.selectedDomainId)?.projectName || 'Domain'}`
+      : options.exportType === 'emails'
+      ? 'Company Email Directory & Credentials'
       : options.exportType === 'social'
       ? 'Social Media Management Records'
       : 'Product Subscriptions & Renewals';
@@ -136,9 +138,9 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
 
   // Metadata Card on Cover
   doc.setFillColor(...C_BG_OFF);
-  doc.roundedRect(margin + 30, currentY, contentWidth - 60, 160, 8, 8, 'F');
+  doc.roundedRect(margin + 30, currentY, contentWidth - 60, 184, 8, 8, 'F');
   doc.setDrawColor(...C_BEIGE);
-  doc.roundedRect(margin + 30, currentY, contentWidth - 60, 160, 8, 8, 'D');
+  doc.roundedRect(margin + 30, currentY, contentWidth - 60, 184, 8, 8, 'D');
 
   const cardX = margin + 50;
   let metaY = currentY + 28;
@@ -158,6 +160,7 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
   addMetaRow('Document Classification:', 'Confidential — Company Internal Audit');
   addMetaRow('Generated On:', `${timeStamp} (Asia/Kolkata)`);
   addMetaRow('Total Domains Managed:', `${data.domains.length} Active Domains`);
+  addMetaRow('Total Company Emails:', `${data.emailAccounts.length} Email Accounts`);
   addMetaRow('Total Subscriptions:', `${data.products.length} Client Products`);
   addMetaRow(
     'Sensitive Credentials:',
@@ -167,7 +170,7 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
     options.includeSensitive
   );
 
-  currentY += 200;
+  currentY += 215;
 
   // Confidentiality Notice
   doc.setFont('helvetica', 'italic');
@@ -219,7 +222,7 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
   let targetDomains = data.domains;
   if (options.exportType === 'single_domain' && options.selectedDomainId) {
     targetDomains = data.domains.filter(d => d.id === options.selectedDomainId);
-  } else if (options.exportType === 'social' || options.exportType === 'products') {
+  } else if (options.exportType === 'social' || options.exportType === 'products' || options.exportType === 'emails') {
     targetDomains = [];
   }
 
@@ -565,7 +568,54 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
     }
 
     // ----------------------------------------------------
-    // 5. RELATED PRODUCT SUBSCRIPTIONS
+    // 5. IMPORTANT NOTES
+    // ----------------------------------------------------
+    if (yPos > pageHeight - 120) {
+      addPageHeader(`Domain ${index + 1}: ${dom.projectName} — Important Notes`);
+      yPos = 48;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...C_PRIMARY);
+    doc.text('5. Important Notes', margin, yPos);
+    yPos += 10;
+
+    if (!dom.importantNotes || !dom.importantNotes.trim()) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(110, 93, 83);
+      doc.text('No important notes added for this domain.', margin + 10, yPos + 6);
+      yPos += 22;
+    } else {
+      autoTable(doc, {
+        startY: yPos,
+        margin: { left: margin, right: margin },
+        head: [['Important Notes / Operational Instructions']],
+        body: [[dom.importantNotes.trim()]],
+        theme: 'grid',
+        tableWidth: 'auto',
+        headStyles: {
+          fillColor: C_SECONDARY,
+          textColor: [255, 255, 255],
+          fontSize: 8,
+          fontStyle: 'bold',
+          cellPadding: 4,
+        },
+        styles: {
+          fontSize: 8,
+          cellPadding: 6,
+          textColor: C_TEXT,
+          lineColor: C_BEIGE,
+        },
+      });
+
+      // @ts-ignore
+      yPos = doc.lastAutoTable.finalY + 16;
+    }
+
+    // ----------------------------------------------------
+    // 6. RELATED PRODUCT SUBSCRIPTIONS
     // ----------------------------------------------------
     if (yPos > pageHeight - 120) {
       addPageHeader(`Domain ${index + 1}: ${dom.projectName} — Related Products`);
@@ -575,7 +625,7 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(...C_PRIMARY);
-    doc.text('5. Related Product Subscriptions', margin, yPos);
+    doc.text('6. Related Product Subscriptions', margin, yPos);
     yPos += 10;
 
     const domainProducts = data.products.filter(p => p.associatedDomainId === dom.id || p.associatedDomainName === dom.domainName);
@@ -628,6 +678,86 @@ export function generateHubPDF(data: PDFExportData, options: PDFExportOptions): 
       yPos = doc.lastAutoTable.finalY + 20;
     }
   });
+
+  // ==========================================
+  // COMPANY EMAIL DIRECTORY (ALL DOMAIN & STANDALONE EMAILS)
+  // ==========================================
+  const standaloneEmails = data.emailAccounts.filter((e) => !e.domainId);
+  if (
+    options.exportType === 'complete' ||
+    options.exportType === 'emails' ||
+    (options.exportType === 'all_domains' && standaloneEmails.length > 0)
+  ) {
+    addPageHeader('Company Email Directory & Credentials');
+    let yPos = 48;
+
+    doc.setFillColor(...C_BEIGE);
+    doc.roundedRect(margin, yPos, contentWidth, 34, 4, 4, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(...C_PRIMARY);
+    doc.text('COMPANY EMAIL DIRECTORY (ALL ACCOUNTS)', margin + 12, yPos + 22);
+    yPos += 45;
+
+    const targetEmails =
+      options.exportType === 'all_domains' ? standaloneEmails : data.emailAccounts;
+
+    if (targetEmails.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(110, 93, 83);
+      doc.text('No company email accounts registered.', margin + 10, yPos + 6);
+    } else {
+      const emailDirectoryRows = targetEmails.map((acc) => {
+        const linkedDom = acc.domainId ? data.domains.find((d) => d.id === acc.domainId) : undefined;
+        let credStr = secretVal(acc.password);
+        if (acc.alternateCredentials && acc.alternateCredentials.length > 0) {
+          const alts = acc.alternateCredentials
+            .map((c) => `${c.label}: ${secretVal(c.value)}`)
+            .join(' | ');
+          credStr += ` (Alts: ${alts})`;
+        }
+        return [
+          acc.provider.toUpperCase(),
+          acc.accountDisplayName || 'Mailbox',
+          acc.email,
+          linkedDom ? `${linkedDom.domainName} (${linkedDom.projectName})` : 'Standalone (No Domain)',
+          credStr,
+          acc.twoFactorStatus || 'Enabled',
+        ];
+      });
+
+      autoTable(doc, {
+        startY: yPos,
+        margin: { left: margin, right: margin },
+        head: [['Provider', 'Label', 'Email Address', 'Belongs To Domain', 'Password', '2FA']],
+        body: emailDirectoryRows,
+        theme: 'striped',
+        tableWidth: 'auto',
+        headStyles: {
+          fillColor: C_PRIMARY,
+          textColor: [255, 255, 255],
+          fontSize: 8,
+          fontStyle: 'bold',
+          cellPadding: 4,
+        },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 4,
+          textColor: C_TEXT,
+          lineColor: C_BEIGE,
+        },
+        columnStyles: {
+          0: { fontStyle: 'bold', cellWidth: 50 },
+          1: { cellWidth: 75 },
+          2: { cellWidth: 115 },
+          3: { cellWidth: 105 },
+          4: { cellWidth: 115 },
+          5: { cellWidth: 40 },
+        },
+      });
+    }
+  }
 
   // ==========================================
   // AFTER ALL DOMAINS — SOCIAL MEDIA DETAILS

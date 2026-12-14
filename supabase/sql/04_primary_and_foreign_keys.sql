@@ -38,12 +38,12 @@ DO $$ BEGIN
     END IF;
 END $$;
 
--- 3. Foreign Key: domain_emails -> domains
+-- 3. Foreign Key: domain_emails -> domains (Optional; NULL allowed for standalone company emails)
 DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_domain_emails_domain') THEN
         ALTER TABLE public.domain_emails
         ADD CONSTRAINT fk_domain_emails_domain
-        FOREIGN KEY (domain_id) REFERENCES public.domains(id) ON DELETE CASCADE;
+        FOREIGN KEY (domain_id) REFERENCES public.domains(id) ON DELETE SET NULL;
     END IF;
 END $$;
 

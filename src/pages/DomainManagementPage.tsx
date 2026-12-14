@@ -40,6 +40,7 @@ import {
 import { generateHubPDF } from '../utils/pdfGenerator';
 import { CustomDatePicker } from '../components/common/CustomDatePicker';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { dbRevealCredential } from '../services/supabaseService';
 
 export const DomainManagementPage: React.FC = () => {
   const {
@@ -75,6 +76,8 @@ export const DomainManagementPage: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
+  const [decryptedCreds, setDecryptedCreds] = useState<Record<string, string>>({});
+  const [importantNotesModalOpen, setImportantNotesModalOpen] = useState(false);
 
   // Modals state
   const [editingDomain, setEditingDomain] = useState<DomainItem | null>(null);
@@ -85,8 +88,23 @@ export const DomainManagementPage: React.FC = () => {
   const [customSecModal, setCustomSecModal] = useState<{ isOpen: boolean; section?: CustomSection }>({ isOpen: false });
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; domainId?: string; domainName?: string }>({ isOpen: false });
 
-  // Toggle reveal password
-  const toggleReveal = (id: string) => {
+  // Toggle reveal password (supports server-side decrypt if enc: prefixed)
+  const toggleReveal = async (
+    id: string,
+    revealMeta?: {
+      table: 'domains' | 'domain_emails' | 'domain_github_accounts' | 'domain_supabase_accounts' | 'domain_hosting_accounts';
+      recordId: string;
+      field: string;
+      rawValue?: string;
+    }
+  ) => {
+    const currentlyShown = !!revealedPasswords[id];
+    if (!currentlyShown && revealMeta?.rawValue?.startsWith('enc:') && !decryptedCreds[id]) {
+      const dec = await dbRevealCredential(revealMeta.table, revealMeta.recordId, revealMeta.field);
+      if (dec && !dec.startsWith('enc:')) {
+        setDecryptedCreds((prev) => ({ ...prev, [id]: dec }));
+      }
+    }
     setRevealedPasswords((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
@@ -354,11 +372,11 @@ export const DomainManagementPage: React.FC = () => {
               </button>
 
               <div className="border-l border-dudex-border pl-3">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-bold text-dudex-primary tracking-tight">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg sm:text-2xl font-bold text-dudex-primary tracking-tight">
                     {currentDomain.projectName}
                   </h1>
-                  <span className="text-xs font-mono text-dudex-secondary bg-dudex-bg px-2 py-0.5 rounded border border-dudex-border">
+                  <span className="text-xs font-mono text-dudex-secondary bg-dudex-bg px-2 py-0.5 rounded border border-dudex-border break-all">
                     {currentDomain.domainName}
                   </span>
                 </div>
@@ -369,7 +387,7 @@ export const DomainManagementPage: React.FC = () => {
             </div>
 
             {/* Quick Actions Header */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
               <button
                 onClick={handleExportDomainPDF}
                 className="btn-secondary text-xs py-2 px-3"
@@ -708,7 +726,15 @@ export const DomainManagementPage: React.FC = () => {
                             account={acc}
                             index={idx}
                             isRevealed={!!revealedPasswords[`email-${acc.id}`]}
-                            onToggleReveal={() => toggleReveal(`email-${acc.id}`)}
+                            decryptedPassword={decryptedCreds[`email-${acc.id}`]}
+                            onToggleReveal={() =>
+                              toggleReveal(`email-${acc.id}`, {
+                                table: 'domain_emails',
+                                recordId: acc.id,
+                                field: 'password',
+                                rawValue: acc.password,
+                              })
+                            }
                             onCopy={copyToClipboard}
                             onEdit={() => setEmailModal({ isOpen: true, account: acc })}
                             onDelete={() => deleteEmailAccount(acc.id)}
@@ -747,7 +773,15 @@ export const DomainManagementPage: React.FC = () => {
                             account={acc}
                             index={idx}
                             isRevealed={!!revealedPasswords[`email-${acc.id}`]}
-                            onToggleReveal={() => toggleReveal(`email-${acc.id}`)}
+                            decryptedPassword={decryptedCreds[`email-${acc.id}`]}
+                            onToggleReveal={() =>
+                              toggleReveal(`email-${acc.id}`, {
+                                table: 'domain_emails',
+                                recordId: acc.id,
+                                field: 'password',
+                                rawValue: acc.password,
+                              })
+                            }
                             onCopy={copyToClipboard}
                             onEdit={() => setEmailModal({ isOpen: true, account: acc })}
                             onDelete={() => deleteEmailAccount(acc.id)}
@@ -774,7 +808,15 @@ export const DomainManagementPage: React.FC = () => {
                             account={acc}
                             index={idx}
                             isRevealed={!!revealedPasswords[`email-${acc.id}`]}
-                            onToggleReveal={() => toggleReveal(`email-${acc.id}`)}
+                            decryptedPassword={decryptedCreds[`email-${acc.id}`]}
+                            onToggleReveal={() =>
+                              toggleReveal(`email-${acc.id}`, {
+                                table: 'domain_emails',
+                                recordId: acc.id,
+                                field: 'password',
+                                rawValue: acc.password,
+                              })
+                            }
                             onCopy={copyToClipboard}
                             onEdit={() => setEmailModal({ isOpen: true, account: acc })}
                             onDelete={() => deleteEmailAccount(acc.id)}
@@ -1304,7 +1346,67 @@ export const DomainManagementPage: React.FC = () => {
           </section>
 
           {/* ============================================================== */}
-          {/* SECTION 5: RELATED CLIENT PRODUCT SUBSCRIPTIONS                */}
+          {/* SECTION 5: IMPORTANT NOTES                                     */}
+          {/* ============================================================== */}
+          <section className="card-dudex overflow-hidden">
+            <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[#5B3828] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  5
+                </span>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-dudex-primary">
+                    Important Notes
+                  </h2>
+                  <p className="text-xs text-dudex-muted">
+                    Important operational reminders, billing guidelines & line-by-line documentation
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setImportantNotesModalOpen(true)}
+                className="btn-secondary text-xs py-1.5 px-3 self-start sm:self-center shrink-0"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>{currentDomain.importantNotes ? 'Edit Important Notes' : 'Add Important Notes'}</span>
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6">
+              {currentDomain.importantNotes && currentDomain.importantNotes.trim() ? (
+                <div className="p-4 rounded-xl bg-dudex-bg/60 dark:bg-[#1E1510]/80 border border-dudex-border dark:border-[#3D2D24] space-y-2">
+                  {currentDomain.importantNotes.split('\n').map((line, lIdx) => {
+                    const trimmed = line.trim();
+                    if (!trimmed) return <div key={lIdx} className="h-1" />;
+                    return (
+                      <p key={lIdx} className="text-xs sm:text-sm text-dudex-text dark:text-[#EDE3D9] leading-relaxed break-words">
+                        {trimmed}
+                      </p>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="py-8 text-center bg-dudex-bg/40 rounded-xl border border-dashed border-dudex-border">
+                  <FileText className="w-9 h-9 text-dudex-muted mx-auto mb-2 opacity-50" />
+                  <p className="text-sm font-semibold text-dudex-primary">No important notes added</p>
+                  <p className="text-xs text-dudex-muted mt-1 mb-4">
+                    Add line-by-line reminders, renewal instructions, or important domain descriptions.
+                  </p>
+                  <button
+                    onClick={() => setImportantNotesModalOpen(true)}
+                    className="btn-secondary text-xs py-1.5 px-3"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Important Notes</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ============================================================== */}
+          {/* SECTION 6: RELATED CLIENT PRODUCT SUBSCRIPTIONS                */}
           {/* ============================================================== */}
           {domainProducts.length > 0 && (
             <section className="card-dudex overflow-hidden">
@@ -1363,6 +1465,21 @@ export const DomainManagementPage: React.FC = () => {
           onSave={(updates) => {
             updateDomain(editingDomain.id, updates);
             setEditingDomain(null);
+          }}
+        />
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL 1B: EDIT SECTION 5 IMPORTANT NOTES                       */}
+      {/* ============================================================== */}
+      {importantNotesModalOpen && currentDomain && (
+        <ImportantNotesModal
+          initialNotes={currentDomain.importantNotes || ''}
+          domainName={currentDomain.domainName}
+          onClose={() => setImportantNotesModalOpen(false)}
+          onSave={(notesText) => {
+            updateDomain(currentDomain.id, { importantNotes: notesText.trim() || undefined });
+            setImportantNotesModalOpen(false);
           }}
         />
       )}
@@ -1509,6 +1626,7 @@ interface EmailAccountCardProps {
   account: BusinessEmailAccount;
   index: number;
   isRevealed: boolean;
+  decryptedPassword?: string;
   onToggleReveal: () => void;
   onCopy: (text: string, label: string) => void;
   onEdit: () => void;
@@ -1519,11 +1637,13 @@ const EmailAccountCard: React.FC<EmailAccountCardProps> = ({
   account,
   index,
   isRevealed,
+  decryptedPassword,
   onToggleReveal,
   onCopy,
   onEdit,
   onDelete,
 }) => {
+  const effectivePassword = decryptedPassword || account.password;
   return (
     <div className="p-4 rounded-xl border border-dudex-border bg-white shadow-subtle space-y-3">
       {/* Header */}
@@ -1581,12 +1701,12 @@ const EmailAccountCard: React.FC<EmailAccountCardProps> = ({
           <div className="flex items-center gap-1 font-mono">
             <span>
               {isRevealed
-                ? account.password || 'Not set'
-                : account.password
+                ? effectivePassword || 'Not set'
+                : effectivePassword
                 ? '••••••••••••'
                 : 'Not set'}
             </span>
-            {account.password && (
+            {effectivePassword && (
               <>
                 <button
                   onClick={onToggleReveal}
@@ -1596,7 +1716,7 @@ const EmailAccountCard: React.FC<EmailAccountCardProps> = ({
                   {isRevealed ? <Eye className="w-3 h-3 text-dudex-secondary" /> : <EyeOff className="w-3 h-3" />}
                 </button>
                 <button
-                  onClick={() => onCopy(account.password!, 'Password')}
+                  onClick={() => onCopy(effectivePassword, 'Password')}
                   className="text-gray-400 hover:text-dudex-primary p-0.5"
                   title="Copy Password"
                 >
@@ -1742,11 +1862,21 @@ const EditDomainModal: React.FC<{
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="font-semibold text-dudex-text block mb-1">Additional Notes</label>
+            <label className="font-semibold text-dudex-text block mb-1">Registration Notes</label>
             <textarea
               rows={2}
               value={formData.notes || ''}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              className="input-dudex w-full"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="font-semibold text-dudex-text block mb-1">Important Notes (Section 5)</label>
+            <textarea
+              rows={3}
+              placeholder="Important operational notes (line by line or description)..."
+              value={formData.importantNotes || ''}
+              onChange={(e) => setFormData({ ...formData, importantNotes: e.target.value })}
               className="input-dudex w-full"
             />
           </div>
@@ -1825,7 +1955,7 @@ const EmailAccountModal: React.FC<{
         </div>
 
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold text-dudex-text block mb-1">Provider *</label>
               <CustomSelect
@@ -1863,7 +1993,7 @@ const EmailAccountModal: React.FC<{
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold text-dudex-text block mb-1">Username</label>
               <input
@@ -1926,7 +2056,7 @@ const EmailAccountModal: React.FC<{
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold text-dudex-text block mb-1">Recovery Email</label>
               <input
@@ -2010,7 +2140,7 @@ const GitHubModal: React.FC<{
               className="input-dudex w-full"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">GitHub Username</label>
               <input
@@ -2030,7 +2160,7 @@ const GitHubModal: React.FC<{
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Repository Name</label>
               <input
@@ -2111,7 +2241,7 @@ const SupabaseModal: React.FC<{
           <button onClick={onClose}><X className="w-5 h-5 text-gray-400" /></button>
         </div>
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Project Name *</label>
               <input
@@ -2141,7 +2271,7 @@ const SupabaseModal: React.FC<{
               className="input-dudex w-full font-mono"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Password / Secret Key</label>
               <input
@@ -2230,7 +2360,7 @@ const HostingModal: React.FC<{
           <button onClick={onClose}><X className="w-5 h-5 text-gray-400" /></button>
         </div>
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Provider *</label>
               <CustomSelect
@@ -2264,7 +2394,7 @@ const HostingModal: React.FC<{
               className="input-dudex w-full"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Password / Access Token</label>
               <input
@@ -2362,7 +2492,7 @@ const CustomSectionModal: React.FC<{
         </div>
 
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-semibold block mb-1">Section Title *</label>
               <input
@@ -2485,6 +2615,93 @@ const CustomSectionModal: React.FC<{
             className="btn-primary text-xs py-2 px-4"
           >
             Save Section
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ImportantNotesModal: React.FC<{
+  initialNotes: string;
+  domainName: string;
+  onClose: () => void;
+  onSave: (notes: string) => void;
+}> = ({ initialNotes, domainName, onClose, onSave }) => {
+  const [notesText, setNotesText] = useState(initialNotes);
+  const [lineInput, setLineInput] = useState('');
+
+  const addLine = () => {
+    const clean = lineInput.trim();
+    if (!clean) return;
+    setNotesText((prev) => (prev ? `${prev}\n• ${clean}` : `• ${clean}`));
+    setLineInput('');
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white dark:bg-[#231914] rounded-xl max-w-xl w-full p-4 sm:p-6 shadow-elevated border border-dudex-border dark:border-[#3D2D24] max-h-[90vh] overflow-y-auto space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-dudex-border">
+          <div>
+            <h3 className="font-bold text-base sm:text-lg text-dudex-primary">
+              Section 5: Important Notes
+            </h3>
+            <p className="text-[11px] text-dudex-muted font-mono">{domainName}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs">
+          <div className="bg-dudex-bg/60 dark:bg-[#1E1510] p-3 rounded-lg border border-dudex-border space-y-2">
+            <label className="font-semibold text-dudex-primary block">
+              Add a Line-by-Line Note
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                placeholder="Type a bullet point note..."
+                value={lineInput}
+                onChange={(e) => setLineInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addLine();
+                  }
+                }}
+                className="input-dudex flex-1 min-w-0 text-xs"
+              />
+              <button
+                type="button"
+                onClick={addLine}
+                className="btn-secondary text-xs py-1.5 px-3 shrink-0 w-full sm:w-auto"
+              >
+                + Add Line
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="font-semibold text-dudex-text block mb-1">
+              Full Important Notes / Description
+            </label>
+            <textarea
+              rows={6}
+              placeholder="Write detailed description or line-by-line notes..."
+              value={notesText}
+              onChange={(e) => setNotesText(e.target.value)}
+              className="input-dudex w-full leading-relaxed"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-dudex-border">
+          <button onClick={onClose} className="btn-secondary text-xs py-2 px-4">
+            Cancel
+          </button>
+          <button onClick={() => onSave(notesText)} className="btn-primary text-xs py-2 px-4">
+            Save Important Notes
           </button>
         </div>
       </div>

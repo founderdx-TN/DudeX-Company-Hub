@@ -44,6 +44,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileDrawer }) => {
         return 'Domain Management';
       case '/create-domain':
         return 'Create New Domain';
+      case '/company-emails':
+        return 'Company Email';
       case '/social-media':
         return 'Social Media Management';
       case '/products-reminders':

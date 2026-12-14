@@ -26,6 +26,7 @@ import {
   HelpCircle,
   ShieldAlert,
   ArrowRight,
+  FileText,
 } from 'lucide-react';
 import { CustomDatePicker } from '../components/common/CustomDatePicker';
 import { CustomSelect } from '../components/common/CustomSelect';
@@ -52,7 +53,9 @@ export const CreateDomainPage: React.FC = () => {
     providerPassword: '',
     loginUrl: 'https://www.namecheap.com/myaccount/login/',
     notes: '',
+    importantNotes: '',
   });
+  const [importantNoteLine, setImportantNoteLine] = useState('');
 
   // Errors state
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -308,6 +311,19 @@ export const CreateDomainPage: React.FC = () => {
     showToast(`Added custom section "${customSecTitle}".`, 'info');
   };
 
+  // Append line-by-line note to Section 5 Important Notes
+  const handleAddImportantNoteLine = () => {
+    const clean = importantNoteLine.trim();
+    if (!clean) return;
+    setDomainForm((prev) => ({
+      ...prev,
+      importantNotes: prev.importantNotes
+        ? `${prev.importantNotes}\n• ${clean}`
+        : `• ${clean}`,
+    }));
+    setImportantNoteLine('');
+  };
+
   // Form Submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -344,6 +360,7 @@ export const CreateDomainPage: React.FC = () => {
         providerPassword: domainForm.providerPassword || undefined,
         loginUrl: domainForm.loginUrl || undefined,
         notes: domainForm.notes || undefined,
+        importantNotes: domainForm.importantNotes.trim() || undefined,
         status: 'needs_verification',
       },
       {
@@ -395,7 +412,7 @@ export const CreateDomainPage: React.FC = () => {
       {/* SECTION 1: DOMAIN REGISTRATION                                 */}
       {/* ============================================================== */}
       <section className="card-dudex overflow-hidden">
-        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-full bg-[#5B3828] text-white flex items-center justify-center text-xs font-bold">
               1
@@ -850,7 +867,7 @@ export const CreateDomainPage: React.FC = () => {
       {/* GitHub, Supabase & Hosting                                     */}
       {/* ============================================================== */}
       <section className="card-dudex overflow-hidden">
-        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-full bg-[#5B3828] text-white flex items-center justify-center text-xs font-bold">
               3
@@ -869,7 +886,7 @@ export const CreateDomainPage: React.FC = () => {
         <div className="p-5 sm:p-6 space-y-6">
           {/* 3.A GitHub Form */}
           <div className="bg-dudex-bg/60 p-4 rounded-xl border border-dudex-border space-y-3 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Code className="w-4 h-4 text-dudex-primary" />
                 <span className="font-bold text-sm text-dudex-primary">A. GitHub Repository</span>
@@ -959,7 +976,7 @@ export const CreateDomainPage: React.FC = () => {
 
           {/* 3.B Supabase Form */}
           <div className="bg-dudex-bg/60 p-4 rounded-xl border border-dudex-border space-y-3 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-emerald-700" />
                 <span className="font-bold text-sm text-dudex-primary">B. Supabase Database</span>
@@ -1067,7 +1084,7 @@ export const CreateDomainPage: React.FC = () => {
 
           {/* 3.C Hosting Form */}
           <div className="bg-dudex-bg/60 p-4 rounded-xl border border-dudex-border space-y-3 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Server className="w-4 h-4 text-dudex-secondary" />
                 <span className="font-bold text-sm text-dudex-primary">C. Website Hosting</span>
@@ -1182,7 +1199,7 @@ export const CreateDomainPage: React.FC = () => {
       {/* SECTION 4: OTHER INFORMATION AND ADDITIONAL SERVICES (DYNAMIC) */}
       {/* ============================================================== */}
       <section className="card-dudex overflow-hidden">
-        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-full bg-[#5B3828] text-white flex items-center justify-center text-xs font-bold">
               4
@@ -1367,22 +1384,110 @@ export const CreateDomainPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Bottom Floating Action Bar */}
-      <div className="p-4 bg-white rounded-xl border border-dudex-border shadow-elevated flex items-center justify-between">
-        <div className="text-xs text-dudex-muted hidden sm:block">
-          All four sections will be committed to DudeX Innovations storage immediately.
+      {/* ============================================================== */}
+      {/* SECTION 5: IMPORTANT NOTES (OPTIONAL LINE-BY-LINE / DESCRIPTION) */}
+      {/* ============================================================== */}
+      <section className="card-dudex overflow-hidden">
+        <div className="p-4 sm:p-5 bg-dudex-bg border-b border-dudex-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start sm:items-center gap-2.5">
+            <span className="w-7 h-7 rounded-full bg-[#5B3828] text-white flex items-center justify-center text-xs font-bold shrink-0">
+              5
+            </span>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-dudex-primary">
+                Section 5: Important Notes
+              </h2>
+              <p className="text-xs text-dudex-muted">
+                Add critical reminders, DNS/billing remarks, or instructions line by line or as a full description (Optional)
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-white dark:bg-[#231914] border border-dudex-border text-dudex-secondary self-start sm:self-center shrink-0">
+            Optional Section
+          </span>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+
+        <div className="p-4 sm:p-6 space-y-4 text-xs">
+          {/* Quick Line-by-Line Note Adder */}
+          <div className="bg-dudex-bg/60 dark:bg-[#1E1510]/80 p-3.5 sm:p-4 rounded-xl border border-dudex-border space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <label className="font-bold text-dudex-primary flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-dudex-secondary" />
+                <span>Quick Line-by-Line Note Entry</span>
+              </label>
+              <span className="text-[11px] text-dudex-muted">
+                Add bullet points one line at a time, or type directly in the box below
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                placeholder="Type a note line (e.g. Renew Cloudflare SSL before Dec 2026)..."
+                value={importantNoteLine}
+                onChange={(e) => setImportantNoteLine(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddImportantNoteLine();
+                  }
+                }}
+                className="input-dudex flex-1 min-w-0 text-xs"
+              />
+              <button
+                type="button"
+                onClick={handleAddImportantNoteLine}
+                className="btn-secondary text-xs py-2 px-3.5 shrink-0 whitespace-nowrap w-full sm:w-auto"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Note Line</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Full Description / Multi-line Notes Editor */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="font-semibold text-dudex-text">
+                Important Notes / Description
+              </label>
+              {domainForm.importantNotes.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setDomainForm({ ...domainForm, importantNotes: '' })}
+                  className="text-[11px] text-red-600 hover:underline font-medium"
+                >
+                  Clear Notes
+                </button>
+              )}
+            </div>
+            <textarea
+              rows={5}
+              placeholder={"Write detailed description or multiple line-by-line notes here...\nExample:\n• Auto-renewal disabled — manual UPI check needed\n• DNS managed via Cloudflare\n• Primary point of contact: founderdx@gmail.com"}
+              value={domainForm.importantNotes}
+              onChange={(e) => setDomainForm({ ...domainForm, importantNotes: e.target.value })}
+              className="input-dudex w-full leading-relaxed"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom Floating Action Bar */}
+      <div className="p-4 bg-white rounded-xl border border-dudex-border shadow-elevated flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="text-xs text-dudex-muted hidden sm:block">
+          All sections will be committed to DudeX Innovations Supabase storage immediately.
+        </div>
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="btn-secondary text-xs sm:text-sm py-2 px-4"
+            className="btn-secondary text-xs sm:text-sm py-2.5 px-4 w-full sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="btn-primary text-xs sm:text-sm py-2 px-6 shadow-sm"
+            className="btn-primary text-xs sm:text-sm py-2.5 px-6 shadow-sm w-full sm:w-auto"
           >
             <Save className="w-4 h-4" />
             <span>Save Domain & Open Details</span>

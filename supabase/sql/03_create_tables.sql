@@ -56,15 +56,16 @@ CREATE TABLE IF NOT EXISTS public.domains (
     provider_password TEXT, -- PGP Encrypted
     login_url TEXT,
     notes TEXT,
+    important_notes TEXT,
     status public.domain_status_enum NOT NULL DEFAULT 'active',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 4. Business Email Accounts (Zoho Mail, Google Workspace, Outlook, Custom)
+-- 4. Business Email Accounts (Zoho Mail, Google Workspace, Outlook, Custom & Standalone)
 CREATE TABLE IF NOT EXISTS public.domain_emails (
     id TEXT PRIMARY KEY,
-    domain_id TEXT NOT NULL,
+    domain_id TEXT,
     provider public.email_provider_enum NOT NULL DEFAULT 'zoho',
     custom_provider_name TEXT,
     account_display_name TEXT NOT NULL,

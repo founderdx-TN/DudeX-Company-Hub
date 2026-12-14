@@ -66,6 +66,14 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <NavLink
+                  to="/company-emails"
+                  className="text-dudex-muted dark:text-[#BAA79B] hover:text-dudex-primary dark:hover:text-[#EDE3D9] transition-colors"
+                >
+                  Company Email
+                </NavLink>
+              </li>
+              <li>
+                <NavLink
                   to="/social-media"
                   className="text-dudex-muted dark:text-[#BAA79B] hover:text-dudex-primary dark:hover:text-[#EDE3D9] transition-colors"
                 >

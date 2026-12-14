@@ -248,6 +248,7 @@ export async function parsePdfDocument(
             providerPassword: '',
             loginUrl: '',
             notes: '',
+            importantNotes: '',
             status: 'needs_verification',
             createdAt: new Date().toISOString(),
           };
@@ -326,16 +327,24 @@ export async function parsePdfDocument(
 
               const provider = isZoho ? 'zoho' : isGoogle ? 'google' : 'other';
               const emailId = `email-${currentDomain.id}-${email.split('@')[0]}-${provider}`;
+              const possibleUser = items[i + 2] && items[i + 2] !== 'Not added' && items[i + 2] !== 'Not set' ? items[i + 2] : '';
+              const possiblePass =
+                items[i + 3] &&
+                items[i + 3] !== 'Hidden for security.' &&
+                items[i + 3] !== 'Not set' &&
+                !items[i + 3].includes('@')
+                  ? items[i + 3]
+                  : '';
 
-              if (!emailAccounts.some((e) => e.email === email && e.domainId === currentDomain!.id)) {
+              if (!emailAccounts.some((e) => e.email === email && e.domainId === currentDomain!.id && e.provider === provider)) {
                 emailAccounts.push({
                   id: emailId,
                   domainId: currentDomain.id,
                   provider,
                   accountDisplayName: accName.replace(/^#\d+\s*/, ''),
                   email,
-                  username: '',
-                  password: '',
+                  username: possibleUser,
+                  password: possiblePass,
                   alternateCredentials: [],
                   recoveryEmail: '',
                   twoFactorStatus: 'Enabled',
@@ -487,6 +496,85 @@ export async function parsePdfDocument(
                 title: fullTitle.split('(')[0].trim(),
                 serviceName: fullTitle.includes('(') ? fullTitle.split('(')[1].replace(')', '').trim() : fullTitle,
                 fields,
+                createdAt: new Date().toISOString(),
+              });
+            }
+          }
+        }
+
+        // Parse Section 5: Important Notes
+        for (let i = 0; i < items.length; i++) {
+          if (
+            items[i].toLowerCase().includes('5. important notes') ||
+            items[i].toLowerCase() === 'important notes / operational instructions'
+          ) {
+            const noteChunks: string[] = [];
+            for (let k = i + 1; k < Math.min(items.length, i + 40); k++) {
+              const t = items[k];
+              if (
+                t.toLowerCase().startsWith('6. related') ||
+                t.toLowerCase().startsWith('5. related') ||
+                t.toLowerCase().includes('important notes / operational instructions') ||
+                t.toLowerCase().startsWith('generated on ')
+              ) {
+                if (t.toLowerCase().includes('important notes / operational instructions')) continue;
+                break;
+              }
+              if (t === 'No important notes added for this domain.') break;
+              noteChunks.push(t);
+            }
+            if (noteChunks.length > 0 && !currentDomain.importantNotes) {
+              currentDomain.importantNotes = noteChunks.join('\n');
+            }
+          }
+        }
+      }
+
+      // ----------------------------------------------------
+      // PARSE COMPANY EMAIL DIRECTORY (STANDALONE & DOMAIN EMAILS)
+      // ----------------------------------------------------
+      if (pageText.includes('COMPANY EMAIL DIRECTORY')) {
+        const providerSet = ['ZOHO', 'GOOGLE', 'OUTLOOK', 'OTHER'];
+        for (let i = 0; i < items.length; i++) {
+          const provToken = items[i].toUpperCase();
+          if (providerSet.includes(provToken) && items[i + 2] && items[i + 2].includes('@')) {
+            const provider = provToken.toLowerCase() as BusinessEmailAccount['provider'];
+            const label = items[i + 1] || 'Company Mailbox';
+            const email = items[i + 2].trim();
+            const domainText = items[i + 3] || '';
+            const passToken = items[i + 4] || '';
+            const twoFaToken = items[i + 5] || 'Enabled';
+
+            const isStandalone = domainText.toLowerCase().includes('standalone') || !domainText.includes('.');
+            let resolvedDomId: string | undefined = undefined;
+            if (!isStandalone) {
+              const domMatch = domains.find((d) => domainText.toLowerCase().includes(d.domainName.toLowerCase()));
+              resolvedDomId = domMatch?.id || getStandardDomainId(domainText.split('(')[0].trim());
+            }
+
+            const cleanPass =
+              passToken && passToken !== 'Hidden for security.' && passToken !== 'Not set' ? passToken : '';
+
+            const existingIdx = emailAccounts.findIndex(
+              (e) => e.email.toLowerCase() === email.toLowerCase() && e.provider === provider && e.domainId === resolvedDomId
+            );
+
+            if (existingIdx !== -1) {
+              if (!emailAccounts[existingIdx].password && cleanPass) {
+                emailAccounts[existingIdx].password = cleanPass;
+              }
+            } else {
+              emailAccounts.push({
+                id: `email-${resolvedDomId || 'standalone'}-${email.split('@')[0]}-${provider}-${i}`,
+                domainId: resolvedDomId,
+                provider,
+                accountDisplayName: label,
+                email,
+                username: email.split('@')[0],
+                password: cleanPass,
+                alternateCredentials: [],
+                twoFactorStatus: (['Enabled', 'Disabled', 'SMS', 'App'].includes(twoFaToken) ? twoFaToken : 'Enabled') as any,
+                verificationStatus: 'Needs Verification',
                 createdAt: new Date().toISOString(),
               });
             }

@@ -152,8 +152,11 @@ export const RestorePdfPage: React.FC = () => {
     sql += `-- ==============================================================================\n\n`;
 
     sql += `-- ------------------------------------------------------------------------------\n`;
-    sql += `-- STEP 1: CONFIGURE RLS POLICIES (ALLOWS WEB APP TO READ & WRITE SECURELY)\n`;
+    sql += `-- STEP 1: SCHEMA COMPATIBILITY & CONFIGURE RLS POLICIES\n`;
     sql += `-- ------------------------------------------------------------------------------\n`;
+    sql += `ALTER TABLE public.domains ADD COLUMN IF NOT EXISTS important_notes TEXT;\n`;
+    sql += `ALTER TABLE public.domain_emails ALTER COLUMN domain_id DROP NOT NULL;\n\n`;
+
     sql += `ALTER TABLE public.domains ENABLE ROW LEVEL SECURITY;\n`;
     sql += `DROP POLICY IF EXISTS "allow_all_domains" ON public.domains;\n`;
     sql += `CREATE POLICY "allow_all_domains" ON public.domains FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);\n\n`;
@@ -211,7 +214,7 @@ export const RestorePdfPage: React.FC = () => {
       sql += `-- 1. Restore Domains (${domains.length} records)\n`;
       sql += `INSERT INTO public.domains (\n`;
       sql += `    id, project_name, business_name, domain_name, domain_provider,\n`;
-      sql += `    purchase_email, purchase_amount, currency, auto_renew, login_url, notes, status\n`;
+      sql += `    purchase_email, purchase_amount, currency, auto_renew, login_url, notes, important_notes, status\n`;
       sql += `) VALUES\n`;
       const domRows = domains.map((d) => {
         const pEmail = d.purchaseEmail.replace(/'/g, "''");
@@ -222,29 +225,36 @@ export const RestorePdfPage: React.FC = () => {
         const amt = d.purchaseAmount || 0;
         const login = (d.loginUrl || '').replace(/'/g, "''");
         const notes = (d.notes || '').replace(/'/g, "''");
-        return `('${d.id}', '${pName}', '${bName}', '${dName}', '${prov}', '${pEmail}', ${amt}, '${d.currency || 'INR'}', ${d.autoRenew}, '${login}', '${notes}', '${d.status || 'needs_verification'}')`;
+        const impNotes = (d.importantNotes || '').replace(/'/g, "''");
+        return `('${d.id}', '${pName}', '${bName}', '${dName}', '${prov}', '${pEmail}', ${amt}, '${d.currency || 'INR'}', ${d.autoRenew}, '${login}', '${notes}', '${impNotes}', '${d.status || 'needs_verification'}')`;
       });
       sql += domRows.join(',\n');
       sql += `\nON CONFLICT (id) DO UPDATE SET\n`;
       sql += `    project_name = EXCLUDED.project_name,\n`;
       sql += `    business_name = EXCLUDED.business_name,\n`;
       sql += `    domain_name = EXCLUDED.domain_name,\n`;
+      sql += `    notes = EXCLUDED.notes,\n`;
+      sql += `    important_notes = EXCLUDED.important_notes,\n`;
       sql += `    purchase_amount = EXCLUDED.purchase_amount;\n\n`;
     }
 
-    // 2. Email Accounts
+    // 2. Email Accounts (supports both domain-linked and standalone emails with passwords)
     if (emailAccounts && emailAccounts.length > 0) {
-      sql += `-- 2. Restore Business Email Accounts (${emailAccounts.length} records)\n`;
+      sql += `-- 2. Restore Company & Domain Email Accounts (${emailAccounts.length} records)\n`;
       sql += `INSERT INTO public.domain_emails (\n`;
-      sql += `    id, domain_id, provider, account_display_name, email, two_factor_status, verification_status\n`;
+      sql += `    id, domain_id, provider, account_display_name, email, username, password, two_factor_status, verification_status, notes\n`;
       sql += `) VALUES\n`;
       const emRows = emailAccounts.map((e) => {
+        const domSql = e.domainId ? `'${e.domainId.replace(/'/g, "''")}'` : 'NULL';
         const dName = (e.accountDisplayName || 'Account').replace(/'/g, "''");
         const em = e.email.replace(/'/g, "''");
-        return `('${e.id}', '${e.domainId}', '${e.provider}', '${dName}', '${em}', '${e.twoFactorStatus || 'Enabled'}', '${e.verificationStatus || 'Needs Verification'}')`;
+        const uname = (e.username || '').replace(/'/g, "''");
+        const pass = (e.password || '').replace(/'/g, "''");
+        const notes = (e.notes || '').replace(/'/g, "''");
+        return `('${e.id}', ${domSql}, '${e.provider}', '${dName}', '${em}', '${uname}', '${pass}', '${e.twoFactorStatus || 'Enabled'}', '${e.verificationStatus || 'Needs Verification'}', '${notes}')`;
       });
       sql += emRows.join(',\n');
-      sql += `\nON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email;\n\n`;
+      sql += `\nON CONFLICT (id) DO UPDATE SET domain_id = EXCLUDED.domain_id, email = EXCLUDED.email, password = EXCLUDED.password, account_display_name = EXCLUDED.account_display_name;\n\n`;
     }
 
     // 3. Social Media Accounts
@@ -306,7 +316,7 @@ export const RestorePdfPage: React.FC = () => {
       </div>
 
       {/* Supabase Connection Status Banner */}
-      <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] shadow-subtle text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] shadow-subtle text-xs">
         <div className="flex items-center gap-2.5">
           <Database className={`w-4 h-4 ${isDbConnected ? 'text-emerald-600' : 'text-amber-500'}`} />
           <span className="text-dudex-text dark:text-[#EDE3D9]">
@@ -392,7 +402,7 @@ export const RestorePdfPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
               <button
                 onClick={handleReset}
                 className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
@@ -439,13 +449,19 @@ export const RestorePdfPage: React.FC = () => {
               <p className="text-xs text-emerald-800 dark:text-emerald-300">
                 All records from the PDF backup have been inserted and upserted into Supabase. You can now browse all domains, technical accounts, and products in the live website.
               </p>
-              <div className="flex items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
                 <button
                   onClick={() => navigate('/')}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1.5 shadow-sm"
                 >
                   <span>Go to Domain Management</span>
                   <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => navigate('/company-emails')}
+                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#231914] text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 text-xs font-semibold hover:bg-emerald-50"
+                >
+                  View Company Emails
                 </button>
                 <button
                   onClick={() => navigate('/social-media')}
@@ -600,6 +616,12 @@ export const RestorePdfPage: React.FC = () => {
                           </span>
                         )}
                       </div>
+                      {dom.importantNotes && (
+                        <div className="pt-1 mt-1 border-t border-dudex-border/50 text-[11px] text-dudex-text dark:text-[#EDE3D9] line-clamp-2">
+                          <span className="font-semibold text-dudex-secondary">Important Notes: </span>
+                          {dom.importantNotes}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -610,23 +632,35 @@ export const RestorePdfPage: React.FC = () => {
             {activeTab === 'emails' && (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {parseResult.data.emailAccounts.map((em, idx) => (
-                    <div
-                      key={em.id || idx}
-                      className="p-3.5 rounded-xl border border-dudex-border dark:border-[#3D2D24] bg-dudex-bg/60 dark:bg-[#1E1510] space-y-1 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-dudex-primary dark:text-[#EDE3D9]">
-                          {em.accountDisplayName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
-                          {em.provider}
-                        </span>
+                  {parseResult.data.emailAccounts.map((em, idx) => {
+                    const matchedDom = em.domainId
+                      ? parseResult.data.domains.find((d) => d.id === em.domainId)
+                      : undefined;
+                    return (
+                      <div
+                        key={em.id || idx}
+                        className="p-3.5 rounded-xl border border-dudex-border dark:border-[#3D2D24] bg-dudex-bg/60 dark:bg-[#1E1510] space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-dudex-primary dark:text-[#EDE3D9] truncate">
+                            {em.accountDisplayName}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 shrink-0">
+                            {em.provider}
+                          </span>
+                        </div>
+                        <div className="font-mono text-dudex-secondary font-medium break-all">{em.email}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-dudex-muted">
+                          <span>
+                            Domain: <strong className="text-dudex-text dark:text-[#EDE3D9]">{matchedDom ? matchedDom.domainName : 'Standalone (No Domain)'}</strong>
+                          </span>
+                          <span>
+                            Pass: <strong className="font-mono">{em.password ? '••••••••' : 'Not set'}</strong>
+                          </span>
+                        </div>
                       </div>
-                      <div className="font-mono text-dudex-secondary font-medium">{em.email}</div>
-                      <div className="text-dudex-muted text-[11px]">2FA: {em.twoFactorStatus}</div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

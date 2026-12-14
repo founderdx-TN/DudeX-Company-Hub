@@ -960,7 +960,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Domain details saved successfully.', 'success');
 
       if (isSupabaseConfigured) {
-        dbUpdateDomain(id, updates).catch((err) => console.warn('[DudeX Supabase] Domain update:', err));
+        dbUpdateDomain(id, updates).catch((err) => {
+          console.warn('[DudeX Supabase] Domain update:', err);
+          showToast(`Supabase sync warning: ${err?.message || 'Check database schema'}`, 'warning');
+        });
       }
     },
     [showToast]
@@ -1009,7 +1012,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(`Email account "${newAcc.email}" added.`, 'success');
 
       if (isSupabaseConfigured) {
-        dbCreateEmail(newAcc).catch((err) => console.warn('[DudeX Supabase] Email create:', err));
+        dbCreateEmail(newAcc).catch((err) => {
+          console.warn('[DudeX Supabase] Email create:', err);
+          showToast(`Supabase sync warning: ${err?.message || 'Failed to save email to database'}`, 'warning');
+        });
       }
 
       return newAcc;
@@ -1026,7 +1032,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Email account updated.', 'success');
 
       if (isSupabaseConfigured) {
-        dbUpdateEmail(id, updates).catch((err) => console.warn('[DudeX Supabase] Email update:', err));
+        dbUpdateEmail(id, updates).catch((err) => {
+          console.warn('[DudeX Supabase] Email update:', err);
+          showToast(`Supabase sync warning: ${err?.message || 'Failed to update email in database'}`, 'warning');
+        });
       }
     },
     [showToast]

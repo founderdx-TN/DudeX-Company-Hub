@@ -12,6 +12,7 @@ import { SignInPage } from './pages/SignInPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { QRGeneratorPage } from './pages/QRGeneratorPage';
+import { CompanyEmailsPage } from './pages/CompanyEmailsPage';
 
 const ProtectedLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading } = useApp();
@@ -71,6 +72,7 @@ export function App() {
             <Route index element={<DomainManagementPage />} />
             <Route path="domains" element={<DomainManagementPage />} />
             <Route path="create-domain" element={<CreateDomainPage />} />
+            <Route path="company-emails" element={<CompanyEmailsPage />} />
             <Route path="social-media" element={<SocialMediaPage />} />
             <Route path="products-reminders" element={<ProductsRemindersPage />} />
             <Route path="qr-generator" element={<QRGeneratorPage />} />

@@ -18,6 +18,7 @@ import {
   LogOut,
   User,
   QrCode,
+  Mail,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -62,6 +63,7 @@ export const Navbar: React.FC = () => {
   const navItems = [
     { name: 'Domain Management', shortName: 'Domains', path: '/', icon: Globe },
     { name: 'Create New Domain', shortName: 'Add Domain', path: '/create-domain', icon: PlusCircle },
+    { name: 'Company Email', shortName: 'Emails', path: '/company-emails', icon: Mail },
     { name: 'Social Media', shortName: 'Social Media', path: '/social-media', icon: Share2 },
     { name: 'Products & Reminders', shortName: 'Products', path: '/products-reminders', icon: CalendarClock },
     { name: 'QR Generator', shortName: 'QR Code', path: '/qr-generator', icon: QrCode },

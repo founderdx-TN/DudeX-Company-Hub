@@ -28,6 +28,7 @@ export interface DomainItem {
   providerPassword?: string;
   loginUrl?: string;
   notes?: string;
+  importantNotes?: string;
   status: DomainStatus;
   createdAt: string;
   updatedAt?: string;
@@ -37,7 +38,7 @@ export type EmailProvider = 'zoho' | 'google' | 'outlook' | 'other';
 
 export interface BusinessEmailAccount {
   id: string;
-  domainId: string;
+  domainId?: string;
   provider: EmailProvider;
   customProviderName?: string;
   accountDisplayName: string; // e.g. "Account 1", "Founder Mail"

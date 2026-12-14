@@ -48,6 +48,7 @@ function mapDomainFromDb(row: Record<string, unknown>): DomainItem {
     providerPassword: row.provider_password ? String(row.provider_password) : undefined,
     loginUrl: row.login_url ? String(row.login_url) : undefined,
     notes: row.notes ? String(row.notes) : undefined,
+    importantNotes: row.important_notes ? String(row.important_notes) : undefined,
     status: (row.status as DomainItem['status']) || 'active',
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
@@ -73,6 +74,7 @@ function mapDomainToDb(item: Partial<DomainItem>): Record<string, unknown> {
   if (item.providerPassword !== undefined) row.provider_password = item.providerPassword;
   if (item.loginUrl !== undefined) row.login_url = item.loginUrl;
   if (item.notes !== undefined) row.notes = item.notes;
+  if (item.importantNotes !== undefined) row.important_notes = item.importantNotes;
   if (item.status !== undefined) row.status = item.status;
   return row;
 }
@@ -129,7 +131,7 @@ export async function dbFetchEmails(): Promise<BusinessEmailAccount[]> {
   }
   return (data || []).map((row) => ({
     id: String(row.id),
-    domainId: String(row.domain_id),
+    domainId: row.domain_id ? String(row.domain_id) : undefined,
     provider: row.provider as BusinessEmailAccount['provider'],
     customProviderName: row.custom_provider_name ? String(row.custom_provider_name) : undefined,
     accountDisplayName: String(row.account_display_name),
@@ -151,7 +153,7 @@ export async function dbCreateEmail(item: BusinessEmailAccount): Promise<void> {
   if (!isSupabaseConfigured) return;
   const { error } = await supabase.from('domain_emails').insert({
     id: item.id,
-    domain_id: item.domainId,
+    domain_id: item.domainId || null,
     provider: item.provider,
     custom_provider_name: item.customProviderName,
     account_display_name: item.accountDisplayName,
@@ -172,6 +174,7 @@ export async function dbCreateEmail(item: BusinessEmailAccount): Promise<void> {
 export async function dbUpdateEmail(id: string, updates: Partial<BusinessEmailAccount>): Promise<void> {
   if (!isSupabaseConfigured) return;
   const dbPayload: Record<string, unknown> = {};
+  if (updates.domainId !== undefined) dbPayload.domain_id = updates.domainId || null;
   if (updates.accountDisplayName !== undefined) dbPayload.account_display_name = updates.accountDisplayName;
   if (updates.email !== undefined) dbPayload.email = updates.email;
   if (updates.username !== undefined) dbPayload.username = updates.username;
@@ -1008,7 +1011,7 @@ export async function dbRestoreFullCompanyData(data: {
         const { error } = await supabase.from('domain_emails').upsert(
           {
             id: em.id,
-            domain_id: em.domainId,
+            domain_id: em.domainId || null,
             provider: em.provider,
             custom_provider_name: em.customProviderName,
             account_display_name: em.accountDisplayName,

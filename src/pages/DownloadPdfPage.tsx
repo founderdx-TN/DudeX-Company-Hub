@@ -19,6 +19,7 @@ import {
   Unlock,
   Building,
   Info,
+  Mail,
 } from 'lucide-react';
 import { CustomSelect } from '../components/common/CustomSelect';
 
@@ -49,7 +50,7 @@ export const DownloadPdfPage: React.FC = () => {
     }
   };
 
-  const handleExport = (exportType: 'complete' | 'all_domains' | 'single_domain' | 'social' | 'products') => {
+  const handleExport = (exportType: 'complete' | 'all_domains' | 'single_domain' | 'emails' | 'social' | 'products') => {
     try {
       setGenerating(true);
       const filename = generateHubPDF(
@@ -99,14 +100,14 @@ export const DownloadPdfPage: React.FC = () => {
       </div>
 
       {/* Restore Navigation Banner */}
-      <div className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] shadow-subtle text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] shadow-subtle text-xs">
         <div className="flex items-center gap-2.5 text-dudex-muted dark:text-[#BAA79B]">
-          <UploadCloud className="w-4 h-4 text-dudex-secondary" />
+          <UploadCloud className="w-4 h-4 text-dudex-secondary shrink-0" />
           <span>Need to recover or restore data from a previously downloaded PDF backup?</span>
         </div>
         <Link
           to="/restore-pdf"
-          className="font-bold text-dudex-secondary hover:text-dudex-primary flex items-center gap-1 transition-colors"
+          className="font-bold text-dudex-secondary hover:text-dudex-primary flex items-center gap-1 transition-colors self-end sm:self-center shrink-0"
         >
           <span>Open Restore from PDF</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -162,8 +163,8 @@ export const DownloadPdfPage: React.FC = () => {
           <h2 className="text-xl sm:text-2xl font-bold text-dudex-primary dark:text-[#EDE3D9]">
             Download Complete Company Records PDF
           </h2>
-          <p className="text-xs sm:text-sm text-dudex-muted dark:text-[#BAA79B] max-w-xl mx-auto leading-relaxed">
-            Compiles all 5 domains in ordered sequence (Registration Details &rarr; Zoho Accounts &rarr; Google Accounts &rarr; GitHub &rarr; Supabase &rarr; Hosting &rarr; Custom Portals &rarr; Subscriptions), followed by comprehensive Social Media profiles and Product Subscription renewal ledgers.
+          <p className="text-xs sm:text-sm text-dudex-muted dark:text-[#BAA79B] max-w-2xl mx-auto leading-relaxed">
+            Compiles all domains in ordered sequence (Registration Details &rarr; Zoho Accounts &rarr; Google Accounts &rarr; GitHub &rarr; Supabase &rarr; Hosting &rarr; Custom Portals &rarr; Important Notes &rarr; Subscriptions), followed by the complete Company Email Directory (with standalone emails), Social Media profiles, and Product Subscription renewal ledgers.
           </p>
 
           <button
@@ -177,7 +178,7 @@ export const DownloadPdfPage: React.FC = () => {
         </div>
 
         {/* Sectional Export Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Domains Section */}
           <div className="card-dudex p-5 bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] flex flex-col justify-between space-y-4">
             <div>
@@ -185,10 +186,10 @@ export const DownloadPdfPage: React.FC = () => {
                 <Globe className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-base text-dudex-primary dark:text-[#EDE3D9]">
-                All 5 Domains &amp; Services
+                All Domains &amp; Services
               </h3>
               <p className="text-xs text-dudex-muted dark:text-[#BAA79B] mt-1 leading-relaxed">
-                Exports all 5 company domains, Zoho and Google Workspace email accounts, GitHub repositories, and hosting configurations.
+                Exports all company domains, email accounts, GitHub repositories, hosting, and Important Notes.
               </p>
             </div>
 
@@ -199,6 +200,30 @@ export const DownloadPdfPage: React.FC = () => {
             >
               <FileDown className="w-3.5 h-3.5" />
               <span>Export All Domains PDF</span>
+            </button>
+          </div>
+
+          {/* Company Emails Section */}
+          <div className="card-dudex p-5 bg-white dark:bg-[#231914] border border-dudex-border dark:border-[#3D2D24] flex flex-col justify-between space-y-4">
+            <div>
+              <div className="w-10 h-10 rounded-xl bg-dudex-bg dark:bg-[#3D2D24] flex items-center justify-center text-dudex-primary dark:text-[#EDE3D9] mb-3">
+                <Mail className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-base text-dudex-primary dark:text-[#EDE3D9]">
+                Company Emails
+              </h3>
+              <p className="text-xs text-dudex-muted dark:text-[#BAA79B] mt-1 leading-relaxed">
+                Dedicated directory of all domain-linked and standalone company emails with passwords and domain mapping.
+              </p>
+            </div>
+
+            <button
+              onClick={() => handleExport('emails')}
+              disabled={generating}
+              className="btn-secondary text-xs py-2.5 px-3.5 w-full flex items-center justify-center gap-1.5"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export Company Emails</span>
             </button>
           </div>
 
@@ -264,7 +289,7 @@ export const DownloadPdfPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
               <div className="w-full sm:w-64">
                 <CustomSelect
                   value={selectedDomainId}
