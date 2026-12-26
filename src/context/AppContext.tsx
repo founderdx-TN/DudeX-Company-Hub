@@ -162,7 +162,9 @@ interface AppContextType {
   deleteSocialAccount: (id: string) => void;
 
   // Products & Subscriptions CRUD
-  addProductSubscription: (product: Omit<ProductSubscription, 'id' | 'createdAt'>) => void;
+  addProductSubscription: (
+  product: Omit<ProductSubscription, 'id' | 'createdAt'>
+) => string;
   updateProductSubscription: (id: string, updates: Partial<ProductSubscription>) => void;
   deleteProductSubscription: (id: string) => void;
 
@@ -1336,6 +1338,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }).catch(() => {});
       }
     }
+    return newProd.id;
   }, [showToast]);
 
   const updateProductSubscription = useCallback((id: string, updates: Partial<ProductSubscription>) => {

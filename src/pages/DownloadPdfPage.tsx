@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { generateHubPDF } from '../utils/pdfGenerator';
+import { supabase } from '../lib/supabase';
 import {
   FileDown,
   UploadCloud,
@@ -50,9 +51,14 @@ export const DownloadPdfPage: React.FC = () => {
     }
   };
 
-  const handleExport = (exportType: 'complete' | 'all_domains' | 'single_domain' | 'emails' | 'social' | 'products') => {
+  const handleExport = async (
+    exportType: 'complete' | 'all_domains' | 'single_domain' | 'emails' | 'social' | 'products'
+  ) => {
     try {
       setGenerating(true);
+
+      // Generate and download the PDF first. Backup events are recorded only
+      // after this function completes successfully.
       const filename = generateHubPDF(
         {
           domains,
@@ -71,8 +77,81 @@ export const DownloadPdfPage: React.FC = () => {
           referenceDate: simulatedDate,
         }
       );
+
       showToast(`Exported: ${filename}`, 'success');
-    } catch (err: any) {
+
+      // This is a complete company PDF export, not a verified full database backup.
+      // Only this export type creates backup reminder events.
+      if (exportType === 'complete' && products.length > 0) {
+        const completedAt = new Date();
+
+        const backupEvents = products
+          .filter((product) => Boolean(product.id && product.renewalDate))
+          .map((product) => {
+            const [year, month, day] = String(product.renewalDate)
+              .split('-')
+              .map(Number);
+
+            // Reject malformed renewal dates rather than creating incorrect reminders.
+            if (
+              !year ||
+              !month ||
+              !day ||
+              month < 1 ||
+              month > 12 ||
+              day < 1 ||
+              day > 31
+            ) {
+              return null;
+            }
+
+            // Seven calendar days before the renewal date.
+            const dueDate = new Date(Date.UTC(year, month - 1, day));
+            dueDate.setUTCDate(dueDate.getUTCDate() - 7);
+
+            const dueYear = dueDate.getUTCFullYear();
+            const dueMonth = String(dueDate.getUTCMonth() + 1).padStart(2, '0');
+            const dueDay = String(dueDate.getUTCDate()).padStart(2, '0');
+
+            // 09:00 in Asia/Kolkata (UTC+05:30).
+            const reminderDueAt = `${dueYear}-${dueMonth}-${dueDay}T09:00:00+05:30`;
+            const isFutureDueDate = new Date(reminderDueAt) > completedAt;
+
+            return {
+              subscription_id: product.id,
+              backup_reference: `${filename}:${product.id}`,
+              backup_scope: 'full_company',
+              backup_completed_at: completedAt.toISOString(),
+              renewal_date_snapshot: String(product.renewalDate),
+              reminder_due_at: reminderDueAt,
+              event_status: isFutureDueDate ? 'pending' : 'skipped',
+            };
+          })
+          .filter((event): event is NonNullable<typeof event> => event !== null);
+
+        if (backupEvents.length > 0) {
+          const { error } = await supabase
+            .from('whatsapp_backup_events')
+            .upsert(backupEvents, {
+              onConflict: 'backup_reference',
+              ignoreDuplicates: true,
+            });
+
+          if (error) {
+            console.error('[WhatsApp backup event recording]', error);
+            showToast(
+              'PDF exported, but WhatsApp backup reminder events could not be recorded.',
+              'warning'
+            );
+          } else {
+            showToast(
+              `${backupEvents.length} backup reminder event(s) processed.`,
+              'success'
+            );
+          }
+        }
+      }
+    } catch (err: unknown) {
       console.error('PDF Generation error:', err);
       showToast('Error generating PDF document.', 'error');
     } finally {

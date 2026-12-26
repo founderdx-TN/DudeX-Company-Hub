@@ -12,10 +12,10 @@ export interface CredentialItem {
 
 export interface DomainItem {
   id: string;
-  projectName: string; // e.g. "Dudexai", "DudeX Innovations", "Snaxia", "Ilm Smart Academy", "Rez1"
+  projectName: string;
   businessName?: string;
-  domainName: string; // e.g. "dudexai.com", "dudexinnovations.in"
-  domainProvider: string; // "Namecheap", "GoDaddy", "Hostinger", "Cloudflare", "Other"
+  domainName: string;
+  domainProvider: string;
   customProviderName?: string;
   purchaseEmail: string;
   purchaseDate?: string;
@@ -41,7 +41,7 @@ export interface BusinessEmailAccount {
   domainId?: string;
   provider: EmailProvider;
   customProviderName?: string;
-  accountDisplayName: string; // e.g. "Account 1", "Founder Mail"
+  accountDisplayName: string;
   email: string;
   username?: string;
   password?: string;
@@ -78,7 +78,7 @@ export interface SupabaseAccount {
   loginEmail?: string;
   username?: string;
   password?: string;
-  passwordType?: string; // e.g. "Database Password", "Dashboard Password", "Service Role Key"
+  passwordType?: string;
   dashboardUrl?: string;
   projectRefId?: string;
   projectUrl?: string;
@@ -99,7 +99,7 @@ export interface HostingAccount {
   accountEmail?: string;
   username?: string;
   password?: string;
-  passwordType?: string; // e.g. "Account Password", "API Access Token", "Deploy Secret"
+  passwordType?: string;
   dashboardUrl?: string;
   websiteName?: string;
   websiteUrl?: string;
@@ -121,7 +121,7 @@ export interface CustomField {
 export interface CustomSection {
   id: string;
   domainId: string;
-  title: string; // e.g. "PhonePe Gateway", "Import & Export Portal"
+  title: string;
   serviceName?: string;
   notes?: string;
   documentAttachmentName?: string;
@@ -144,9 +144,9 @@ export interface SocialMediaAccount {
   id: string;
   platform: SocialPlatform;
   customPlatform?: string;
-  businessName: string; // e.g. "DudeX Innovations", "DudeX AI", "DudeX Smart Academy"
+  businessName: string;
   accountName: string;
-  username: string; // Handle
+  username: string;
   loginEmail: string;
   phoneNumber?: string;
   password?: string;
@@ -163,7 +163,9 @@ export interface SocialMediaAccount {
   createdAt: string;
 }
 
+// Weekly added; legacy values retained for existing records.
 export type BillingFrequency =
+  | 'Weekly'
   | 'Monthly'
   | 'Quarterly'
   | 'Half-Yearly'
@@ -205,11 +207,11 @@ export interface ProductCustomer {
 
 export interface ReminderConfig {
   enabled: boolean;
-  recipientEmail: string; // default: "founderdx@gmail.com"
-  recipientEmails?: string[]; // Multiple recipient email IDs (e.g. 3 emails)
+  recipientEmail: string;
+  recipientEmails?: string[];
   reminderDate?: string;
-  reminderTime?: string; // e.g. "09:00" Asia/Kolkata
-  advanceDays: number[]; // [7, 3, 1, 0]
+  reminderTime?: string;
+  advanceDays: number[];
   notes?: string;
 }
 
@@ -223,13 +225,13 @@ export interface ProductSubscription {
   hostingProvider?: string;
   status: 'active' | 'paused' | 'development' | 'cancelled';
   subscriptionAmount: number;
-  currency: string; // INR ₹ default
+  currency: string;
   subscriptionType: 'Recurring' | 'One-Time' | 'Trial';
   subscriptionStartDate: string;
   firstSubscriptionDate?: string;
-  renewalDate: string; // e.g. "2026-11-15"
-  renewalTime?: string; // e.g. "09:00" or "22:55"
-  renewalDay: number; // 1-31
+  renewalDate: string;
+  renewalTime?: string;
+  renewalDay: number;
   billingFrequency: BillingFrequency;
   customer: ProductCustomer;
   reminderConfig: ReminderConfig;

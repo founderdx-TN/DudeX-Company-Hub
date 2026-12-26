@@ -50,16 +50,26 @@ export function calculateNextRenewalDate(
   intendedDay: number,
   frequency: BillingFrequency
 ): string {
-  if (frequency === 'One-Time') {
-    return currentDateStr;
+  if (frequency === 'One-Time') return currentDateStr;
+
+  const parts = currentDateStr.split('-').map(Number);
+  const year = parts[0];
+  const month = parts[1];
+  const day = parts[2];
+
+  // Weekly renewal: add exactly 7 calendar days.
+  if (frequency === 'Weekly') {
+    const date = new Date(Date.UTC(year, month - 1, day + 7));
+
+    return [
+      date.getUTCFullYear(),
+      String(date.getUTCMonth() + 1).padStart(2, '0'),
+      String(date.getUTCDate()).padStart(2, '0'),
+    ].join('-');
   }
 
-  // Parse YYYY-MM-DD
-  const parts = currentDateStr.split('-').map(Number);
-  let year = parts[0];
-  let month = parts[1]; // 1-12
-
   let monthsToAdd = 1;
+
   switch (frequency) {
     case 'Monthly':
       monthsToAdd = 1;
@@ -80,20 +90,18 @@ export function calculateNextRenewalDate(
       monthsToAdd = 1;
   }
 
-  // Advance month and year
-  month += monthsToAdd;
-  while (month > 12) {
-    month -= 12;
-    year += 1;
+  let targetMonth = month + monthsToAdd;
+  let targetYear = year;
+
+  while (targetMonth > 12) {
+    targetMonth -= 12;
+    targetYear += 1;
   }
 
-  // Determine valid day in target month preserving intendedDay
-  const maxDays = getDaysInMonth(year, month);
+  const maxDays = getDaysInMonth(targetYear, targetMonth);
   const finalDay = Math.min(intendedDay, maxDays);
 
-  const mm = String(month).padStart(2, '0');
-  const dd = String(finalDay).padStart(2, '0');
-  return `${year}-${mm}-${dd}`;
+  return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(finalDay).padStart(2, '0')}`;
 }
 
 /**
