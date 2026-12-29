@@ -8,6 +8,8 @@ interface CustomDatePickerProps {
   className?: string;
   required?: boolean;
   label?: string;
+  /** Earliest selectable date, inclusive, in YYYY-MM-DD format. */
+  minDate?: string;
 }
 
 const MONTHS = [
@@ -51,6 +53,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
   placeholder = 'Select date',
   className = '',
   required,
+  minDate,
 }) => {
   const today = new Date();
   const parsed = parseDateStr(value);
@@ -97,10 +100,16 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
     }
   }, [open]);
 
+  const minDateParsed = parseDateStr(minDate || '');
+  const minMonthIndex = minDateParsed ? minDateParsed.getFullYear() * 12 + minDateParsed.getMonth() : null;
+  const currentMonthIndex = viewYear * 12 + viewMonth;
+  const canGoToPreviousMonth = minMonthIndex === null || currentMonthIndex > minMonthIndex;
+
   const prevMonth = useCallback(() => {
+    if (!canGoToPreviousMonth) return;
     if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
     else setViewMonth(m => m - 1);
-  }, [viewMonth]);
+  }, [viewMonth, canGoToPreviousMonth]);
 
   const nextMonth = useCallback(() => {
     if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
@@ -108,7 +117,9 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
   }, [viewMonth]);
 
   const selectDay = (day: number) => {
-    onChange(toYYYYMMDD(viewYear, viewMonth, day));
+    const selectedDate = toYYYYMMDD(viewYear, viewMonth, day);
+    if (minDate && selectedDate < minDate) return;
+    onChange(selectedDate);
     setOpen(false);
   };
 
@@ -116,7 +127,9 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
     const t = new Date();
     setViewYear(t.getFullYear());
     setViewMonth(t.getMonth());
-    onChange(toYYYYMMDD(t.getFullYear(), t.getMonth(), t.getDate()));
+    const todayValue = toYYYYMMDD(t.getFullYear(), t.getMonth(), t.getDate());
+    if (minDate && todayValue < minDate) return;
+    onChange(todayValue);
     setOpen(false);
   };
 
@@ -181,7 +194,8 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
               <button
                 type="button"
                 onClick={prevMonth}
-                className="p-1 rounded-lg text-gray-500 hover:text-black hover:bg-gray-100 dark:hover:bg-[#2C201A] transition-colors"
+                disabled={!canGoToPreviousMonth}
+                className="p-1 rounded-lg text-gray-500 hover:text-black hover:bg-gray-100 dark:hover:bg-[#2C201A] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -217,13 +231,19 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
               if (isCurrentMonth) {
                 const sel = isSelected(dayNum);
                 const tod = isToday(dayNum);
+                const dayValue = toYYYYMMDD(viewYear, viewMonth, dayNum);
+                const isBeforeMinDate = Boolean(minDate && dayValue < minDate);
                 return (
                   <button
                     key={i}
                     type="button"
-                    onClick={() => selectDay(dayNum)}
+                    onClick={() => !isBeforeMinDate && selectDay(dayNum)}
+                    disabled={isBeforeMinDate}
+                    aria-disabled={isBeforeMinDate}
                     className={`flex items-center justify-center text-sm h-8 w-8 mx-auto transition-all ${
-                      sel
+                      isBeforeMinDate
+                        ? 'text-gray-300 dark:text-gray-700 cursor-not-allowed line-through'
+                        : sel
                         ? 'bg-[#c47917] text-white font-bold rounded-xl shadow-sm'
                         : tod
                           ? 'bg-[#EDE3D9] dark:bg-[#3D2D24] text-[#5B3828] dark:text-[#D4A373] font-bold rounded-xl'
@@ -261,7 +281,8 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
             <button
               type="button"
               onClick={handleToday}
-              className="text-xs font-semibold text-[#c47917] hover:text-[#a05f0d] transition-colors"
+              disabled={Boolean(minDate && toYYYYMMDD(today.getFullYear(), today.getMonth(), today.getDate()) < minDate)}
+              className="text-xs font-semibold text-[#c47917] hover:text-[#a05f0d] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               Today
             </button>
@@ -278,4 +299,3 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
     </div>
   );
 };
-
